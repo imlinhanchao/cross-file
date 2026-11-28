@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>架构与协议 — CrossFile</title>
+    <meta
+      name="description"
+      content="CrossFile 的工作原理：房间模型、密钥派生、AES-256-GCM 分片、断线续传、ICE 路径选择与零存储约束。"
+    />
+    <meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="架构与协议 — CrossFile" />
+    <meta
+      property="og:description"
+      content="房间模型、密钥派生、分片与续传、路径选择与零存储约束。"
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/imlinhanchao/cross-file/master/docs/assets/og.png"
+    />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="brand" href="index.html">
+          <img src="assets/logo-mark.svg" alt="" width="26" height="26" />
+          CrossFile
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <a href="index.html">首页</a>
+          <a href="deploy.html">部署</a>
+          <a href="architecture.html">架构</a>
+          <a href="security.html">安全</a>
+          <a href="faq.html">FAQ</a>
+        </nav>
+        <div class="header-actions">
+          <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="切换主题" aria-pressed="false">
+            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" />
+              <path d="M12 2.6v2.2M12 19.2v2.2M4.6 12H2.4M21.6 12h-2.2M5.8 5.8 4.2 4.2M19.8 19.8l-1.6-1.6M18.2 5.8l1.6-1.6M4.2 19.8l1.6-1.6" />
+            </svg>
+            <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.4 14.2A8.4 8.4 0 0 1 9.8 3.6a8.4 8.4 0 1 0 10.6 10.6Z" />
+            </svg>
+          </button>
+          <a class="icon-btn" href="https://github.com/imlinhanchao/cross-file" aria-label="GitHub 仓库" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="page-head">
+        <div class="container page-head__inner">
+          <p class="eyebrow">架构</p>
+          <h1>浏览器之间直传，服务器只做信令</h1>
+          <p class="lead">
+            CrossFile 用 WebRTC 数据通道在两台设备之间传文件，并在应用层再做一次加密。
+            服务端维护内存中的房间成员表、转发 SDP/ICE；无法直连时由同一进程内的 TURN 中继兜底。
+          </p>
+          <nav class="toc" aria-label="本页目录">
+            <a href="#layers">分层</a>
+            <a href="#rooms">房间模型</a>
+            <a href="#keys">密钥与加密</a>
+            <a href="#transport">传输与续传</a>
+            <a href="#paths">路径选择</a>
+            <a href="#lifecycle">房间生命周期</a>
+            <a href="#storage">零存储</a>
+          </nav>
+        </div>
+      </div>
+
+      <section class="section" id="layers">
+        <div class="container">
+          <div class="section__head">
+            <h2>分层</h2>
+            <p class="lead">从应用到网络，每一层只依赖下一层；信令与文件内容走的是完全不同的通道。</p>
+          </div>
+          <div class="diagram">
+            <svg viewBox="0 0 900 470" role="img" aria-label="CrossFile 分层：应用层、协议层、加密层、传输层、网络层，右侧标注每层职责">
+              <g font-size="14">
+                <rect x="40" y="30" width="420" height="64" rx="12" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+                <text x="60" y="58" font-weight="650" fill="var(--text)">应用层</text>
+                <text x="60" y="80" fill="var(--text-muted)" font-size="12.5">Room 页：成员列表、文件选择、进度、路径标签</text>
+
+                <rect x="40" y="112" width="420" height="64" rx="12" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+                <text x="60" y="140" font-weight="650" fill="var(--text)">协议层</text>
+                <text x="60" y="162" fill="var(--text-muted)" font-size="12.5">/v1/ws 信令 v2（JSON）· ctrl 控制（JSON）· data 分片帧</text>
+
+                <rect x="40" y="194" width="420" height="64" rx="12" fill="var(--brand-soft)" stroke="var(--brand)" />
+                <text x="60" y="222" font-weight="650" fill="var(--text)">加密层</text>
+                <text x="60" y="244" fill="var(--text-muted)" font-size="12.5">AES-256-GCM 逐片认证 · 全文件 SHA-256</text>
+
+                <rect x="40" y="276" width="420" height="64" rx="12" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+                <text x="60" y="304" font-weight="650" fill="var(--text)">传输层</text>
+                <text x="60" y="326" fill="var(--text-muted)" font-size="12.5">WebRTC DataChannel（DTLS-SCTP，可靠有序）</text>
+
+                <rect x="40" y="358" width="420" height="64" rx="12" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+                <text x="60" y="386" font-weight="650" fill="var(--text)">网络层</text>
+                <text x="60" y="408" fill="var(--text-muted)" font-size="12.5">ICE：局域网直连 → NAT 打洞 → TURN 中继</text>
+
+                <g fill="var(--text-muted)" font-size="12.5">
+                  <text x="500" y="58">不需要账号；房间只在传输期间存在</text>
+                  <text x="500" y="140">信令只转发 SDP/ICE，服务端不读文件</text>
+                  <text x="500" y="222">密钥只在浏览器之间，服务端与中继不可见</text>
+                  <text x="500" y="304">同一对设备两个通道：ctrl 与 data</text>
+                  <text x="500" y="386">中继只转发加密后的流量</text>
+                </g>
+                <g stroke="var(--border-strong)" stroke-width="1.2">
+                  <line x1="250" y1="94" x2="250" y2="112" />
+                  <line x1="250" y1="176" x2="250" y2="194" />
+                  <line x1="250" y1="258" x2="250" y2="276" />
+                  <line x1="250" y1="340" x2="250" y2="358" />
+                </g>
+              </g>
+            </svg>
+            <p class="diagram__caption">信令通道与文件通道相互独立：即使信令被观察，也拿不到文件内容。 <span class="diagram__hint">（小屏可左右滑动查看）</span></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="rooms">
+        <div class="container prose">
+          <h2>房间模型</h2>
+          <p>
+            一个房间 = 一个管理员 + 若干成员（默认最多 4 个成员，不含管理员）。成员可以收发文件、改显示名；
+            管理员额外负责批准加入、移除成员、结束房间。任意两个成员之间都可以互传。
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>状态</th><th>含义</th></tr></thead>
+              <tbody>
+                <tr><td><code>pending</code></td><td>已提交加入请求，等待管理员批准；不出现在成员列表中</td></tr>
+                <tr><td><code>joined</code></td><td>已加入，可收发文件</td></tr>
+                <tr><td><code>offline</code></td><td>连接断开但仍在 60 秒重连窗口内，可凭 rejoinToken 回到原身份</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            加入有两条路径：<strong>邀请链接 / 二维码</strong>（密钥在 URL fragment 中，管理员批准后即可传输）与
+            <strong>6 位房间码</strong>（房间定位符，批准后双方比对 4 个 emoji SAS 确认无中间人）。
+          </p>
+          <p>
+            成员之间采用<strong>懒建连</strong>：只有第一次需要传输时才建立 PeerConnection；
+            每对设备按 memberId 字典序决定 offerer，双方规则一致，无需协商。
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="keys">
+        <div class="container prose">
+          <h2>密钥与加密</h2>
+          <p>密钥只存在于浏览器内存，服务端从不接触：</p>
+          <pre><code>roomKey    = 32 字节随机数（只出现在 URL fragment 或 SAS 确认后的数据通道）
+joinProof  = HMAC-SHA256(roomKey, "join:" || roomId || nonce)   // 邀请链接路径
+sessionKey = HKDF-SHA256(roomKey, salt=roomId, info="crossfile/v2/session", 32B)
+fileKey    = HKDF-SHA256(sessionKey, info="crossfile/v2/file:" || transferId || ":" || fileId, 32B)
+fileSalt   = 4 字节随机数（每个文件）</code></pre>
+          <ul>
+            <li><strong>分片加密</strong>：每片 <code>AES-256-GCM(fileKey, nonce, 明文, aad)</code>，tag 16 字节附在密文尾部。</li>
+            <li><strong>nonce</strong> = <code>fileSalt(4B) || chunkSeq(8B)</code>；<strong>aad</strong> 绑定 fileId、序号与长度，防重排/截断/错位。</li>
+            <li><strong>全文件校验</strong>：发送方边发边算 SHA-256，结束时随 <code>done</code> 下发；接收方比对不一致即判失败。</li>
+            <li><strong>SAS</strong>（6 位码路径）：双方对 DTLS 指纹做 HKDF 得到 4 个 emoji，人工比对一致才下发 roomKey。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" id="transport">
+        <div class="container prose">
+          <h2>传输与续传</h2>
+          <p>
+            每对设备一条 PeerConnection，上面两个数据通道：<code>ctrl</code>（JSON 控制消息）与
+            <code>data</code>（二进制分片帧）。同一对设备同一时刻只允许一个活动传输，反向传输排队；
+            不同对设备之间可以并发。
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>偏移</th><th>长度</th><th>字段</th></tr></thead>
+              <tbody>
+                <tr><td>0</td><td>1</td><td>帧类型（1 = CHUNK）</td></tr>
+                <tr><td>1</td><td>2</td><td>fileId</td></tr>
+                <tr><td>3</td><td>4</td><td>chunkSeq</td></tr>
+                <tr><td>7</td><td>4</td><td>密文长度（含 16B tag）</td></tr>
+                <tr><td>11</td><td>1</td><td>flags（bit0 = LAST_CHUNK）</td></tr>
+                <tr><td>12</td><td>N</td><td>密文分片</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <strong>续传</strong>：连接断开后 60 秒内双方可凭 rejoinToken 回到房间，接收方发
+            <code>bitmap</code>（每片 1 bit），发送方只补缺失分片；<code>transferId</code>/<code>fileId</code>/
+            <code>salt</code> 不变，密文可逐字节复用。
+          </p>
+          <p>
+            <strong>取消与重试</strong>：传输中可随时取消（通道级 <code>cancel</code>，对端清理半成品），
+            失败或取消后可重试，重试使用新的 transferId 重新走 manifest → accept。
+          </p>
+          <p>
+            <strong>心跳</strong>：已建立的连接每 3 秒互发 <code>ping/pong</code>，10 秒无任何帧即判定连接失效并重建。
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="paths">
+        <div class="container prose">
+          <h2>路径选择</h2>
+          <p>ICE 按候选对优先级自动选路，界面显示实际使用的路径：</p>
+          <ol>
+            <li><strong>局域网直连</strong>：同一局域网内的 host 候选，速度最快。</li>
+            <li><strong>直连</strong>：NAT 打洞（srflx），跨网络点对点。</li>
+            <li><strong>中继</strong>：以上都失败时经 TURN 转发，可用但会消耗服务器带宽。</li>
+          </ol>
+          <p>
+            TURN 使用 coturn 兼容的 REST 临时凭据：<code>username = 过期时间:memberId</code>，
+            <code>credential = base64(HMAC-SHA1(secret, username))</code>，有效期 1 小时，按需下发。
+            内嵌 TURN 只在 <code>TURN_URIS</code> 与 <code>TURN_SECRET</code> 都配置时启用。
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="lifecycle">
+        <div class="container prose">
+          <h2>房间生命周期</h2>
+          <ul>
+            <li>管理员结束房间：立即销毁，所有成员收到 <code>room_closed</code>。</li>
+            <li>管理员离线：房间保留，60 秒内可凭 rejoinToken 重连；超过 60 秒把管理权移交给最早加入的在线成员，房间继续。</li>
+            <li>空闲房间：30 分钟无活动后自动清理。</li>
+            <li>进程重启：所有房间消失（服务端不持久化任何状态）。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" id="storage">
+        <div class="container prose">
+          <h2>零存储</h2>
+          <p>服务端的约束是硬性的，并由自动化审计验证：</p>
+          <ul>
+            <li>房间、成员、限流计数器全部在内存，进程退出即消失。</li>
+            <li>不写文件、不写数据库、不设 Cookie、不引入第三方统计。</li>
+            <li>不记录 IP / User-Agent 原文；不记录房间号、显示名或消息内容。</li>
+            <li>标准输出只有一行启动日志；优雅关闭时清空所有内存状态。</li>
+          </ul>
+          <p>
+            仓库里的 <code>tests/audit/zero-storage.sh</code> 用 strace 审计真实会话：0 个可写文件、
+            0 次落盘写入、stdout 恰好一行启动日志。
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="site-footer__grid">
+          <div>
+            <a class="brand" href="index.html">
+              <img src="assets/logo-mark.svg" alt="" width="26" height="26" />
+              CrossFile
+            </a>
+            <p class="small muted" style="margin-top: var(--space-2)">
+              端到端加密的临时文件传输。开源，MIT。
+            </p>
+          </div>
+          <nav aria-label="页脚导航">
+            <a href="deploy.html">部署</a>
+            <a href="architecture.html">架构</a>
+            <a href="security.html">安全</a>
+            <a href="faq.html">FAQ</a>
+            <a href="https://github.com/imlinhanchao/cross-file" rel="noopener">GitHub</a>
+            <a href="https://github.com/imlinhanchao/cross-file/releases" rel="noopener">Releases</a>
+          </nav>
+        </div>
+        <div class="footer-note">
+          <span>
+            © CrossFile ·
+            <a href="https://github.com/imlinhanchao/cross-file/blob/master/LICENSE" rel="noopener">MIT License</a>
+          </span>
+          <span class="small">无第三方脚本 · 无统计 · 无 Cookie</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

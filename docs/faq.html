@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>常见问题 — CrossFile</title>
+    <meta
+      name="description"
+      content="CrossFile 常见问题：是否需要安装、文件是否上服务器、大小与续传、跨网传输、浏览器支持、iOS 限制与自托管。"
+    />
+    <meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="常见问题 — CrossFile" />
+    <meta
+      property="og:description"
+      content="是否需要安装、文件是否上服务器、大小与续传、跨网传输、浏览器支持、iOS 限制与自托管。"
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/imlinhanchao/cross-file/master/docs/assets/og.png"
+    />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="brand" href="index.html">
+          <img src="assets/logo-mark.svg" alt="" width="26" height="26" />
+          CrossFile
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <a href="index.html">首页</a>
+          <a href="deploy.html">部署</a>
+          <a href="architecture.html">架构</a>
+          <a href="security.html">安全</a>
+          <a href="faq.html">FAQ</a>
+        </nav>
+        <div class="header-actions">
+          <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="切换主题" aria-pressed="false">
+            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" />
+              <path d="M12 2.6v2.2M12 19.2v2.2M4.6 12H2.4M21.6 12h-2.2M5.8 5.8 4.2 4.2M19.8 19.8l-1.6-1.6M18.2 5.8l1.6-1.6M4.2 19.8l1.6-1.6" />
+            </svg>
+            <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.4 14.2A8.4 8.4 0 0 1 9.8 3.6a8.4 8.4 0 1 0 10.6 10.6Z" />
+            </svg>
+          </button>
+          <a class="icon-btn" href="https://github.com/imlinhanchao/cross-file" aria-label="GitHub 仓库" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="page-head">
+        <div class="container page-head__inner">
+          <p class="eyebrow">常见问题</p>
+          <h1>FAQ</h1>
+          <p class="lead">关于安装、存储、大小、跨网与自托管的常见疑问。</p>
+        </div>
+      </div>
+
+      <section class="section">
+        <div class="container">
+          <div class="faq">
+            <details open>
+              <summary>需要安装 App 或注册账号吗？</summary>
+              <p>
+                不需要。接收方用浏览器打开邀请链接，或输入 6 位房间码就能加入，不需要账号、不需要安装。
+                发送方同样在浏览器里完成；如果需要桌面或手机 App，也有 Tauri 壳可选。
+              </p>
+            </details>
+            <details>
+              <summary>文件会保存在服务器上吗？</summary>
+              <p>
+                不会。文件在两台设备之间通过 WebRTC 数据通道直传，并在浏览器内加密。服务器只转发连接协商
+                信息（SDP/ICE），不落盘、不写数据库、不记访问日志；房间与成员表只存在内存中，进程退出即消失。
+              </p>
+            </details>
+            <details>
+              <summary>能传多大的文件？传输中断了怎么办？</summary>
+              <p>
+                单文件支持 500 MB 级；分片默认 64 KiB，可协商升至 256 KiB。连接中断后 60 秒内双方可以重连，
+                接收方发送已收到的分片位图，发送方只补缺失部分，不必从头再来。完成时双方都会校验全文件
+                SHA-256。
+              </p>
+            </details>
+            <details>
+              <summary>跨网络、跨运营商能用吗？需要中继吗？</summary>
+              <p>
+                可以。ICE 会依次尝试局域网直连、NAT 打洞直连，都不成功时使用 TURN 中继。
+                中继由服务端同一进程提供（自托管时需在配置里填写 TURN 密钥与公网地址，并放行 3478 与
+                49160–49200 端口）。中继会消耗服务器带宽，直连则不消耗。
+              </p>
+            </details>
+            <details>
+              <summary>支持哪些浏览器和设备？</summary>
+              <p>
+                Web 端支持 Chrome、Edge、Safari、Firefox 的近期版本；桌面提供 Windows / macOS（Tauri）与
+                Linux（Electron）壳，移动端提供 Android（Tauri）壳。所有端加载同一套 Web 应用，界面与协议一致。
+              </p>
+            </details>
+            <details>
+              <summary>iPhone / Safari 收超大文件有什么限制？</summary>
+              <p>
+                iOS 上的 Safari 对超大文件的保存能力受浏览器限制：目前 Service Worker 流式下载尚未实现，
+                接收超大文件时依赖浏览器的下载行为，可能占用较多内存。超过 100 MB 的文件建议在桌面端接收，
+                或在手机上接收后尽快保存。
+              </p>
+            </details>
+            <details>
+              <summary>有账号、好友、历史记录或云盘功能吗？</summary>
+              <p>
+                没有。CrossFile 只做「临时、一次性」的传输：不建账号体系、不存历史、不做文件夹同步。
+                房间在传输结束后即销毁，重新传输需要重新创建房间。
+              </p>
+            </details>
+            <details>
+              <summary>怎么自己部署？怎么升级？</summary>
+              <p>
+                服务端是一个静态 Go 二进制（约 8.8 MB），可用 Docker、systemd 或 PM2 运行，不需要 Node 或
+                coturn。完整步骤、配置项与防火墙端口见
+                <a href="deploy.html">部署页面</a>；升级只需替换二进制并重启进程，服务端没有需要迁移的数据。
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="site-footer__grid">
+          <div>
+            <a class="brand" href="index.html">
+              <img src="assets/logo-mark.svg" alt="" width="26" height="26" />
+              CrossFile
+            </a>
+            <p class="small muted" style="margin-top: var(--space-2)">
+              端到端加密的临时文件传输。开源，MIT。
+            </p>
+          </div>
+          <nav aria-label="页脚导航">
+            <a href="deploy.html">部署</a>
+            <a href="architecture.html">架构</a>
+            <a href="security.html">安全</a>
+            <a href="faq.html">FAQ</a>
+            <a href="https://github.com/imlinhanchao/cross-file" rel="noopener">GitHub</a>
+            <a href="https://github.com/imlinhanchao/cross-file/releases" rel="noopener">Releases</a>
+          </nav>
+        </div>
+        <div class="footer-note">
+          <span>
+            © CrossFile ·
+            <a href="https://github.com/imlinhanchao/cross-file/blob/master/LICENSE" rel="noopener">MIT License</a>
+          </span>
+          <span class="small">无第三方脚本 · 无统计 · 无 Cookie</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>CrossFile — 端到端加密的临时文件传输</title>
+    <meta
+      name="description"
+      content="任意两台设备之间，扫码即传，端到端加密，服务器不存一个字节。500 MB 级大文件、断线续传、开源可自托管，服务端是单个 8.8 MB 的 Go 二进制。"
+    />
+    <meta name="theme-color" content="#0e1012" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="CrossFile — 端到端加密的临时文件传输" />
+    <meta
+      property="og:description"
+      content="扫码即传、端到端加密、服务器零存储。500 MB 级大文件与断线续传，开源可自托管。"
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/imlinhanchao/cross-file/master/docs/assets/og.png"
+    />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script src="assets/site.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a class="brand" href="index.html">
+          <img src="assets/logo-mark.svg" alt="" width="26" height="26" />
+          CrossFile
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <a href="index.html">首页</a>
+          <a href="deploy.html">部署</a>
+          <a href="architecture.html">架构</a>
+          <a href="security.html">安全</a>
+          <a href="faq.html">FAQ</a>
+        </nav>
+        <div class="header-actions">
+          <button
+            class="icon-btn theme-toggle"
+            type="button"
+            data-theme-toggle
+            aria-label="切换主题"
+            aria-pressed="false"
+          >
+            <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" />
+              <path d="M12 2.6v2.2M12 19.2v2.2M4.6 12H2.4M21.6 12h-2.2M5.8 5.8 4.2 4.2M19.8 19.8l-1.6-1.6M18.2 5.8l1.6-1.6M4.2 19.8l1.6-1.6" />
+            </svg>
+            <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.4 14.2A8.4 8.4 0 0 1 9.8 3.6a8.4 8.4 0 1 0 10.6 10.6Z" />
+            </svg>
+          </button>
+          <a
+            class="icon-btn"
+            href="https://github.com/imlinhanchao/cross-file"
+            aria-label="GitHub 仓库"
+            rel="noopener"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.35 1.09 2.92.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- hero -->
+      <section class="hero">
+        <div class="container hero__grid">
+          <div class="hero__copy">
+            <p class="eyebrow">临时 · 大文件 · 用完即走</p>
+            <h1 class="hero__title">把文件直接送到对方的设备</h1>
+            <p class="hero__sub">
+              端到端加密 · 服务器不存一个字节 · 扫码即传，无需安装。
+              文件在两台设备之间直传，房间只在传输期间存在。
+            </p>
+            <div class="hero__cta">
+              <a class="btn btn--primary" href="deploy.html">
+                部署自己的实例
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </a>
+              <a
+                class="btn btn--secondary"
+                href="https://github.com/imlinhanchao/cross-file"
+                rel="noopener"
+              >
+                在 GitHub 查看源码
+              </a>
+            </div>
+            <div class="hero__stats">
+              <div class="stat"><b>500 MB 级</b><span>单文件大文件</span></div>
+              <div class="stat"><b>60 秒</b><span>断线续传窗口</span></div>
+              <div class="stat"><b>8.8 MB</b><span>服务端单二进制</span></div>
+              <div class="stat"><b>0 字节</b><span>服务器存储</span></div>
+            </div>
+          </div>
+          <figure class="hero__shot">
+            <img
+              src="assets/screenshots/01-entry.png"
+              alt="CrossFile 入口页：创建房间或输入 6 位码加入，并显示端到端加密与零存储说明"
+              width="1440"
+              height="900"
+              fetchpriority="high"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <!-- features -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow">核心特性</p>
+            <h2>为「传完就走」设计</h2>
+            <p class="lead">
+              没有账号、没有云端留存、没有安装门槛。接收方打开链接或输入 6 位码就能收，
+              文件只在两台设备之间流动。
+            </p>
+          </div>
+          <div class="grid grid--4">
+            <article class="card">
+              <div class="feature__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M14 14h3v3h-3zM20 14v3M14 20h3" />
+                </svg>
+              </div>
+              <h3>扫码即传，零安装</h3>
+              <p>接收方打开链接或用 6 位码加入，浏览器里直接收，不需要账号或 App。</p>
+            </article>
+            <article class="card">
+              <div class="feature__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="4" y="10" width="16" height="10" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+              </div>
+              <h3>端到端加密</h3>
+              <p>AES-256-GCM 逐片认证，密钥只在浏览器之间，服务器与中继都看不到内容。</p>
+            </article>
+            <article class="card">
+              <div class="feature__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" /><path d="m3 21 18-18" />
+                </svg>
+              </div>
+              <h3>服务器零存储</h3>
+              <p>不落盘、不写数据库、不记访问日志、不设 Cookie；房间与成员表只在内存。</p>
+            </article>
+            <article class="card">
+              <div class="feature__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="8" cy="8" r="3" /><circle cx="17" cy="16" r="3" /><path d="M11 8h3.5a2.5 2.5 0 0 1 0 5H10M8 11v2.5" />
+                </svg>
+              </div>
+              <h3>房间内任意互传</h3>
+              <p>管理员与成员、成员与成员之间都可以双向传输；同一对设备串行，不同对并发。</p>
+            </article>
+            <article class="card">
+              <div class="feature__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 7h9l3 3h4v9H4z" /><path d="M12 16.5a3.5 3.5 0 1 0 0-7" />
+                </svg>
+              </div>
+              <h3>大文件与续传</h3>
+              <p>64 KiB 分片（可升至 256 KiB），断线 60 秒内重连只补缺失分片，全文件 SHA-256 校验。</p>
+            </article>
+            <article class="card">
+              <div class="feature__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M8 16.5 16 7.5" stroke-dasharray="3 2.5" />
+                </svg>
+              </div>
+              <h3>智能选路</h3>
+              <p>局域网直连 → NAT 打洞直连 → TURN 中继，由 ICE 自动选择，界面显示真实路径与速率。</p>
+            </article>
+            <article class="card">
+              <div class="feature__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="14" rx="2" /><path d="m7 9 2.5 2L7 13M12 13h4" />
+                </svg>
+              </div>
+              <h3>单二进制服务端</h3>
+              <p>网页、信令与 TURN 在同一个 Go 进程里，服务器不需要 Node，也不需要独立 coturn。</p>
+            </article>
+            <article class="card">
+              <div class="feature__icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2.5" y="5" width="13" height="9" rx="1.5" /><rect x="16.5" y="9" width="5" height="10" rx="1.5" /><path d="M6 18h6" />
+                </svg>
+              </div>
+              <h3>跨平台</h3>
+              <p>Web（Chrome / Edge / Safari / Firefox）、Windows / macOS、Linux、Android。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- architecture overview -->
+      <section class="section" id="how">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow">工作原理</p>
+            <h2>浏览器之间直传，服务器只做信令与中继</h2>
+            <p class="lead">
+              文件通过 WebRTC 数据通道在两台设备之间直接传输，并在应用层加密；
+              服务器只维护内存中的房间成员表、转发 SDP/ICE，必要时提供 TURN 中继。
+            </p>
+          </div>
+          <div class="diagram">
+            <svg viewBox="0 0 1000 340" role="img" aria-label="架构示意：设备 A 与设备 B 通过 WSS 连接信令服务器，文件经 WebRTC 数据通道端到端加密直传，无法直连时经内嵌 TURN 中继">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0 0 10 5 0 10z" fill="var(--text-muted)" />
+                </marker>
+              </defs>
+
+              <rect x="30" y="40" width="170" height="86" rx="12" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+              <text x="115" y="76" text-anchor="middle" font-size="15" font-weight="600" fill="var(--text)">设备 A</text>
+              <text x="115" y="98" text-anchor="middle" font-size="12.5" fill="var(--text-muted)">浏览器 / 桌面 / 手机</text>
+
+              <rect x="800" y="40" width="170" height="86" rx="12" fill="var(--bg-subtle)" stroke="var(--border-strong)" />
+              <text x="885" y="76" text-anchor="middle" font-size="15" font-weight="600" fill="var(--text)">设备 B</text>
+              <text x="885" y="98" text-anchor="middle" font-size="12.5" fill="var(--text-muted)">浏览器 / 桌面 / 手机</text>
+
+              <rect x="330" y="24" width="340" height="118" rx="14" fill="var(--brand-soft)" stroke="var(--brand)" />
+              <text x="500" y="56" text-anchor="middle" font-size="15" font-weight="650" fill="var(--text)">CrossFile 服务端 · Go 单二进制</text>
+              <text x="500" y="82" text-anchor="middle" font-size="12.5" fill="var(--text-2)">/v1/ws 信令 · 房间成员表（内存）</text>
+              <text x="500" y="104" text-anchor="middle" font-size="12.5" fill="var(--text-2)">内嵌 TURN 中继 · 零存储</text>
+
+              <line x1="200" y1="72" x2="328" y2="72" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#arrow)" />
+              <line x1="670" y1="72" x2="798" y2="72" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#arrow)" />
+              <text x="264" y="58" text-anchor="middle" font-size="12" fill="var(--text-muted)">WSS 信令</text>
+              <text x="734" y="58" text-anchor="middle" font-size="12" fill="var(--text-muted)">WSS 信令</text>
+
+              <line x1="115" y1="190" x2="885" y2="190" stroke="var(--brand)" stroke-width="2.4" stroke-dasharray="7 5" marker-end="url(#arrow)" marker-start="url(#arrow)" />
+              <text x="500" y="178" text-anchor="middle" font-size="13.5" font-weight="600" fill="var(--brand-ink)">WebRTC 数据通道 · 端到端加密（AES-256-GCM 分片）</text>
+
+              <line x1="115" y1="268" x2="500" y2="268" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="4 4" />
+              <line x1="500" y1="268" x2="885" y2="268" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="4 4" />
+              <line x1="500" y1="268" x2="500" y2="146" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrow)" />
+              <text x="500" y="296" text-anchor="middle" font-size="12.5" fill="var(--text-muted)">无法直连时：TURN 中继（与信令同一进程，只转发 DTLS 密文）</text>
+            </svg>
+            <p class="diagram__caption">信令只转发 SDP/ICE，服务器从不接触文件内容；文件内容加密后经数据通道直传。 <span class="diagram__hint">（小屏可左右滑动查看）</span></p>
+          </div>
+          <ul class="checklist" style="margin-top: var(--space-6)">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5" /></svg>
+              <span><strong>信令不可读文件：</strong>服务器只看到房间成员表与 SDP/ICE，文件内容不经过它。</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5" /></svg>
+              <span><strong>密钥不出浏览器：</strong>roomKey 只在 URL fragment 或 SAS 确认后经数据通道传递。</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5" /></svg>
+              <span><strong>中继也看不到内容：</strong>TURN 只转发加密后的数据通道流量。</span>
+            </li>
+          </ul>
+          <p style="margin-top: var(--space-5)">
+            <a href="architecture.html">查看完整架构与协议细节 →</a>
+          </p>
+        </div>
+      </section>
+
+      <!-- screenshots -->
+      <section class="section" id="screens">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow">界面</p>
+            <h2>桌面与手机，同一套体验</h2>
+            <p class="lead">
+              统一 Room 页：创建或加入房间、成员列表、文件选择、实时进度与路径标签都在同一页完成。
+            </p>
+          </div>
+          <div class="shots">
+            <div class="shots__desktop">
+              <figure class="shot">
+                <img
+                  src="assets/screenshots/03-room-transfer.png"
+                  alt="CrossFile 房间页：同一房间内多条传输同时进行，显示局域网直连或中继路径、进度与实时速率"
+                  width="1440"
+                  height="900"
+                  loading="lazy"
+                />
+                <figcaption>房间页：多条传输同时进行，显示实际路径与实时速率</figcaption>
+              </figure>
+            </div>
+            <figure class="shot shots__mobile">
+              <img
+                src="assets/screenshots/05-mobile-room.png"
+                alt="CrossFile 手机端房间页：成员列表与传输状态"
+                width="780"
+                height="1688"
+                loading="lazy"
+              />
+              <figcaption>手机端：同一房间页，底部操作栏适配触屏</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- next steps -->
+      <section class="section" id="next">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow">继续了解</p>
+            <h2>自己部署一套</h2>
+            <p class="lead">
+              CrossFile 开源、可自托管：一台服务器、一个域名、一个二进制即可。
+              没有账号体系，也没有需要长期维护的数据库。
+            </p>
+          </div>
+          <div class="grid grid--4">
+            <a class="card card--link" href="deploy.html">
+              <h3>部署</h3>
+              <p>Docker、单二进制 + systemd、PM2 三种方式，含 TURN 与防火墙配置。</p>
+              <span class="card__more">开始部署 →</span>
+            </a>
+            <a class="card card--link" href="architecture.html">
+              <h3>架构</h3>
+              <p>房间模型、密钥派生、分片与续传、路径选择与零存储约束。</p>
+              <span class="card__more">了解原理 →</span>
+            </a>
+            <a class="card card--link" href="security.html">
+              <h3>安全</h3>
+              <p>威胁模型、服务器可见与不可见的信息、SAS 防中间人、已知限制。</p>
+              <span class="card__more">查看安全说明 →</span>
+            </a>
+            <a class="card card--link" href="faq.html">
+              <h3>FAQ</h3>
+              <p>需要装 App 吗、文件存在哪、能传多大、跨网能不能用。</p>
+              <span class="card__more">常见问题 →</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="site-footer__grid">
+          <div>
+            <a class="brand" href="index.html">
+              <img src="assets/logo-mark.svg" alt="" width="26" height="26" />
+              CrossFile
+            </a>
+            <p class="small muted" style="margin-top: var(--space-2)">
+              端到端加密的临时文件传输。开源，MIT。
+            </p>
+          </div>
+          <nav aria-label="页脚导航">
+            <a href="deploy.html">部署</a>
+            <a href="architecture.html">架构</a>
+            <a href="security.html">安全</a>
+            <a href="faq.html">FAQ</a>
+            <a href="https://github.com/imlinhanchao/cross-file" rel="noopener">GitHub</a>
+            <a href="https://github.com/imlinhanchao/cross-file/releases" rel="noopener">Releases</a>
+          </nav>
+        </div>
+        <div class="footer-note">
+          <span>
+            © CrossFile ·
+            <a href="https://github.com/imlinhanchao/cross-file/blob/master/LICENSE" rel="noopener">MIT License</a>
+          </span>
+          <span class="small">无第三方脚本 · 无统计 · 无 Cookie</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

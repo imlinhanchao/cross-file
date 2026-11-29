@@ -403,6 +403,65 @@ td code {
   display: block;
 }
 
+/* ---------- mobile navigation ------------------------------------------- */
+
+.nav-mobile {
+  display: none;
+}
+
+.nav-mobile > summary {
+  list-style: none;
+}
+
+.nav-mobile > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nav-mobile__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  z-index: 60;
+}
+
+.nav-mobile__panel a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 0.9375rem;
+}
+
+.nav-mobile__panel a:hover {
+  color: var(--text);
+  background: var(--bg-subtle);
+}
+
+.nav-mobile__panel a[aria-current="page"] {
+  color: var(--text);
+  background: var(--bg-subtle);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .nav-mobile {
+    display: block;
+    position: relative;
+  }
+}
+
 /* ---------- buttons ------------------------------------------------------ */
 
 .btn {

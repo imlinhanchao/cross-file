@@ -59,10 +59,42 @@
     }
 
     var current = location.pathname.split("/").pop() || "index.html";
-    var links = document.querySelectorAll(".nav a[href]");
+    var links = document.querySelectorAll(".nav a[href], .nav-mobile__panel a[href]");
     for (var i = 0; i < links.length; i += 1) {
       var href = links[i].getAttribute("href");
       if (href === current) links[i].setAttribute("aria-current", "page");
+    }
+
+    // Mobile menu: close on Escape, on an outside click and when the viewport grows.
+    // Scrollable code/table/diagram blocks must be reachable with the keyboard.
+    var scrollables = document.querySelectorAll(".table-wrap, .diagram, pre");
+    for (var j = 0; j < scrollables.length; j += 1) {
+      var el = scrollables[j];
+      if (el.scrollWidth > el.clientWidth + 1 && !el.hasAttribute("tabindex")) {
+        el.setAttribute("tabindex", "0");
+        if (!el.hasAttribute("aria-label")) el.setAttribute("aria-label", "可横向滚动的内容");
+      }
+    }
+
+    var menu = document.querySelector(".nav-mobile");
+    if (menu) {
+      var closeMenu = function () {
+        menu.removeAttribute("open");
+      };
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && menu.hasAttribute("open")) closeMenu();
+      });
+      document.addEventListener("click", function (event) {
+        if (menu.hasAttribute("open") && !menu.contains(event.target)) closeMenu();
+      });
+      var wide = window.matchMedia && window.matchMedia("(min-width: 721px)");
+      var onWide = function () {
+        if (wide.matches) closeMenu();
+      };
+      if (wide) {
+        if (wide.addEventListener) wide.addEventListener("change", onWide);
+        else if (wide.addListener) wide.addListener(onWide);
+      }
     }
   });
 })();

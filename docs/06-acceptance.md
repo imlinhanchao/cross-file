@@ -210,6 +210,11 @@ pnpm --filter @crossfile/desktop-electron check        # node --check + 9 node:t
 (cd apps/mobile/src-tauri && cargo test)                # 17 tests
 ```
 
+**v0.4.2 补充（移动端白屏修复）**：v0.4.0 把移动壳首启导航到 `crossfile-settings://` / `http://crossfile-settings.localhost`
+设置页，Android WebView（`usesCleartextTraffic=false`）下会白屏。v0.4.2 改为**在打包页内注入全屏设置浮层**：窗口始终可见、
+不导航、不改 URL，首次启动与后续「服务器设置」按钮都走浮层；`cargo check --target aarch64-linux-android` 与 15 个单测通过，
+浮层在 Chromium 中实测（挂载/预填/聚焦/测试连接/关闭）。
+
 **已知限制**：重试仅发送侧可用（接收方被取消需对方重发）；Android 设置页打开时系统返回键会退到后台（无 Rust↔Kotlin 桥，后续修）；Windows/macOS 壳与 Android 真机运行时未验（本机无对应环境）。
 
 ## Go 单二进制后端（2026-11-27，已上线；Node 实现已移除）

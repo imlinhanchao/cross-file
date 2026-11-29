@@ -33,7 +33,6 @@ use std::sync::Mutex;
 
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{AppHandle, Manager, State, Webview};
-use url::Url;
 
 use server_config::{normalize_server_input, ServerSettingsSnapshot, OFFICIAL_ORIGIN};
 
@@ -43,9 +42,6 @@ const DEFAULT_SIGNALING_URL: &str = server_config::OFFICIAL_SIGNALING_URL;
 
 /// Name of the sub-directory the receiver writes into inside the app sandbox.
 const SAVE_SUBDIR: &str = "downloads";
-/// URI scheme serving the shell-owned settings page (local origin -> IPC allowed).
-const SETTINGS_SCHEME: &str = "crossfile-settings";
-
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
@@ -65,12 +61,10 @@ struct AppState {
     saves: Mutex<HashMap<u64, SaveHandle>>,
 }
 
-/// Shell UI state for the settings page round-trip.
+/// Shell UI state for the settings overlay round-trip.
 #[derive(Default)]
 struct ShellUiState {
-    /// Last URL of the bundled web app page (where the settings page returns to).
-    app_url: Mutex<Option<String>>,
-    /// True until the first server choice is saved: 取消/关闭 exits the app.
+    /// True until the first server choice is saved (drives the first-run overlay).
     first_run: AtomicBool,
 }
 
@@ -375,119 +369,162 @@ fn transfer_active(app: &AppHandle) -> bool {
         .load(Ordering::SeqCst)
 }
 
-fn is_settings_url(url: &Url) -> bool {
-    url.scheme() == SETTINGS_SCHEME
-        || url.host_str() == Some(&format!("{SETTINGS_SCHEME}.localhost"))
-}
+/// Full-screen settings overlay injected into the bundled web page.
+///
+/// Mobile WebViews are single-page: navigating the main webview to a shell-owned
+/// page needs a custom protocol and, on Android, a cleartext `http://*.localhost`
+/// URL (the app has `usesCleartextTraffic=false`). A failed navigation leaves the
+/// user on a blank page, so the shell renders the settings as an overlay instead —
+/// no navigation, no URL change, the app page underneath stays loaded.
+const SETTINGS_OVERLAY_SCRIPT: &str = r##"
+(function () {
+  var api = window.__TAURI__ && window.__TAURI__.core;
+  if (!api || typeof api.invoke !== 'function') return;
+  if (document.getElementById('crossfile-settings-overlay')) return;
 
-/// URL of the shell-served settings page. On Windows/Android custom protocols
-/// are exposed as `http://<scheme>.localhost/…`; wry maps it back to the scheme.
-fn settings_page_url() -> Url {
-    #[cfg(any(windows, target_os = "android"))]
-    let raw = format!("http://{SETTINGS_SCHEME}.localhost/index.html");
-    #[cfg(not(any(windows, target_os = "android")))]
-    let raw = format!("{SETTINGS_SCHEME}://localhost/index.html");
-    Url::parse(&raw).expect("static settings URL is valid")
-}
+  var host = document.createElement('div');
+  host.id = 'crossfile-settings-overlay';
+  host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;';
+  var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+  root.innerHTML = [
+    '<style>',
+    '*{box-sizing:border-box}',
+    '.backdrop{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:rgba(6,8,12,.62);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#f4f6f8}',
+    '.panel{width:100%;max-width:440px;max-height:calc(100dvh - 40px);overflow:auto;background:#151a1f;border:1px solid #2a3036;border-radius:16px;padding:20px;box-shadow:0 24px 64px rgba(0,0,0,.5)}',
+    'h2{margin:0 0 6px;font-size:20px;line-height:1.3}',
+    'p{margin:0 0 14px;font-size:14px;line-height:1.55;color:#aab3bd}',
+    'label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#cbd3db}',
+    'input{width:100%;min-height:46px;padding:0 12px;border:1px solid #3a434c;border-radius:10px;background:#101418;color:#f4f6f8;font:inherit;font-size:15px}',
+    'input:focus{outline:2px solid #5fdfb4;outline-offset:1px;border-color:#5fdfb4}',
+    '.hint{margin:8px 0 0;font-size:12px;color:#8b95a0}',
+    '.error{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#3a1f24;color:#ffb4b4;font-size:13px}',
+    '.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}',
+    'button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #3a434c;background:#1c2229;color:#f4f6f8;font:inherit;font-size:14px;font-weight:600;cursor:pointer}',
+    'button:disabled{opacity:.55;cursor:default}',
+    'button.primary{background:#5fdfb4;border-color:#5fdfb4;color:#07080a}',
+    'button.ghost{background:transparent}',
+    '.actions .spacer{flex:1}',
+    '</style>',
+    '<div class="backdrop"><div class="panel" role="dialog" aria-modal="true" aria-labelledby="cf-settings-title">',
+    '<h2 id="cf-settings-title">服务器地址</h2>',
+    '<p>填写自托管 CrossFile 实例的地址。留空/恢复官方实例即使用默认服务。</p>',
+    '<label for="cf-origin">服务器地址</label>',
+    '<input id="cf-origin" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://file.example.com" />',
+    '<p class="hint" id="cf-signaling">连接地址：—</p>',
+    '<p class="error" id="cf-error" hidden></p>',
+    '<div class="actions">',
+    '<button type="button" class="primary" id="cf-save">保存并连接</button>',
+    '<button type="button" id="cf-test">测试连接</button>',
+    '<button type="button" class="ghost" id="cf-reset">恢复官方实例</button>',
+    '<span class="spacer"></span>',
+    '<button type="button" class="ghost" id="cf-close">关闭</button>',
+    '</div>',
+    '</div></div>'
+  ].join('');
 
-/// Serve the settings page assets embedded in the binary (no files on disk).
-fn settings_asset(path: &str) -> Option<(&'static str, &'static str)> {
-    match path {
-        "/" | "/index.html" => Some((
-            "text/html; charset=utf-8",
-            include_str!("../settings/index.html"),
-        )),
-        "/settings.css" => Some((
-            "text/css; charset=utf-8",
-            include_str!("../settings/settings.css"),
-        )),
-        "/settings.js" => Some((
-            "text/javascript; charset=utf-8",
-            include_str!("../settings/settings.js"),
-        )),
-        _ => None,
-    }
-}
+  function q(id) { return root.getElementById ? root.getElementById(id) : root.querySelector('#' + id); }
+  var input = q('cf-origin'), error = q('cf-error'), signaling = q('cf-signaling');
+  var save = q('cf-save'), test = q('cf-test'), reset = q('cf-reset'), close = q('cf-close');
 
-fn settings_protocol_response(
-    _context: tauri::UriSchemeContext<'_, tauri::Wry>,
-    request: tauri::http::Request<Vec<u8>>,
-) -> tauri::http::Response<Vec<u8>> {
-    use tauri::http::{header, Response, StatusCode};
-    let path = request.uri().path().to_string();
-    match settings_asset(&path) {
-        Some((mime, body)) => Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, mime)
-            .header(header::CACHE_CONTROL, "no-store")
-            .body(body.as_bytes().to_vec())
-            .expect("valid settings response"),
-        None => Response::builder()
-            .status(StatusCode::NOT_FOUND)
-            .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
-            .body("not found".as_bytes().to_vec())
-            .expect("valid not-found response"),
-    }
-}
+  function showError(message) { error.textContent = message; error.hidden = false; }
+  function clearError() { error.hidden = true; }
+  function busy(on) { [save, test, reset, close].forEach(function (b) { b.disabled = on; }); }
+  function updateSignaling(url) { signaling.textContent = '连接地址：' + (url || '—'); }
 
-fn server_settings_snapshot(app: &AppHandle) -> ServerSettingsSnapshot {
-    let shell = app.state::<ShellUiState>();
-    ServerSettingsSnapshot::new(
-        &server_config::effective_choice(app),
-        shell.first_run.load(Ordering::SeqCst),
-        transfer_active(app),
-    )
-}
+  function normalize(value) {
+    return api.invoke('normalize_server_origin', { origin: value }).then(function (result) {
+      updateSignaling(result.signalingUrl);
+      return result;
+    });
+  }
 
-fn remember_app_url(app: &AppHandle, url: &Url) {
-    if is_settings_url(url) {
-        return;
-    }
-    if let Ok(mut slot) = app.state::<ShellUiState>().app_url.lock() {
-        *slot = Some(url.to_string());
-    }
-}
+  function load() {
+    return api.invoke('get_server_settings').then(function (snapshot) {
+      input.value = snapshot.origin || '';
+      updateSignaling(snapshot.signalingUrl || '');
+    });
+  }
 
-fn navigate_to_settings(app: &AppHandle) -> Result<(), String> {
-    let window = app
-        .get_webview_window("main")
-        .ok_or_else(|| "找不到主窗口".to_string())?;
-    if let Ok(current) = window.url() {
-        remember_app_url(app, &current);
-    }
-    window
-        .navigate(settings_page_url())
-        .map_err(|error| format!("无法打开服务器设置：{error}"))
-}
+  input.addEventListener('input', function () {
+    clearError();
+    normalize(input.value.trim()).catch(function () { updateSignaling(''); });
+  });
 
-fn return_to_app(app: &AppHandle) -> Result<bool, String> {
-    if transfer_active(app) {
-        return Ok(false);
-    }
-    let target = app
-        .state::<ShellUiState>()
-        .app_url
-        .lock()
-        .ok()
-        .and_then(|slot| slot.clone());
-    let Some(target) = target else {
-        return Err("找不到应用页面地址，请重新打开应用".to_string());
-    };
-    let url = Url::parse(&target).map_err(|error| format!("应用页面地址无效：{error}"))?;
-    let window = app
-        .get_webview_window("main")
-        .ok_or_else(|| "找不到主窗口".to_string())?;
-    window
-        .navigate(url)
-        .map_err(|error| format!("无法返回应用页面：{error}"))?;
-    Ok(true)
-}
+  test.addEventListener('click', function () {
+    clearError(); busy(true);
+    normalize(input.value.trim()).then(function (result) {
+      return new Promise(function (resolve, reject) {
+        var socket, timer;
+        try { socket = new WebSocket(result.signalingUrl); } catch (e) { reject(e); return; }
+        timer = setTimeout(function () { try { socket.close(); } catch (e) {} reject(new Error('连接超时')); }, 5000);
+        socket.onopen = function () {
+          try {
+            socket.send(JSON.stringify({ v: 2, type: 'hello', clientCaps: {
+              platform: 'android', uaFamily: 'unknown', nativeShell: true, secureContext: true,
+              fsAccess: false, sw: false, swDownload: false, saveStrategies: ['native', 'blob'], screen: 'phone'
+            } }));
+          } catch (e) {}
+          clearTimeout(timer);
+          try { socket.close(); } catch (e) {}
+          resolve('连接成功');
+        };
+        socket.onerror = function () { clearTimeout(timer); reject(new Error('无法连接到该服务器')); };
+      });
+    }).then(function (message) {
+      signaling.textContent = '连接地址：' + (message === '连接成功' ? signaling.textContent.replace('连接地址：', '') : '');
+      clearError();
+      root.querySelector('.hint').textContent = '连接地址：' + input.value.trim() + '（测试通过）';
+    }).catch(function (e) {
+      showError(String((e && e.message) || e));
+    }).finally(function () { busy(false); });
+  });
+
+  save.addEventListener('click', function () {
+    clearError(); busy(true);
+    api.invoke('save_server_settings', { origin: input.value.trim() }).then(function () {
+      location.reload();
+    }).catch(function (e) {
+      showError(String((e && e.message) || e)); busy(false);
+    });
+  });
+
+  reset.addEventListener('click', function () {
+    clearError(); busy(true);
+    api.invoke('reset_server_settings').then(function () {
+      location.reload();
+    }).catch(function (e) {
+      showError(String((e && e.message) || e)); busy(false);
+    });
+  });
+
+  close.addEventListener('click', function () {
+    api.invoke('close_server_settings').then(function () {
+      host.remove();
+    }).catch(function (e) { showError(String((e && e.message) || e)); });
+  });
+
+  document.addEventListener('keydown', function onKey(event) {
+    if (event.key !== 'Escape') return;
+    document.removeEventListener('keydown', onKey);
+    close.click();
+  });
+
+  document.body.appendChild(host);
+  load().catch(function (e) { showError(String((e && e.message) || e)); });
+  input.focus();
+})();
+"##;
 
 fn open_settings(app: &AppHandle) -> Result<(), String> {
     if transfer_active(app) {
         return Err("正在传输文件，传输结束后才能打开服务器设置".to_string());
     }
-    navigate_to_settings(app)
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "找不到主窗口".to_string())?;
+    window
+        .eval(SETTINGS_OVERLAY_SCRIPT)
+        .map_err(|error| format!("无法打开服务器设置：{error}"))
 }
 
 #[derive(serde::Serialize)]
@@ -503,6 +540,15 @@ struct SettingsMutation {
     settings: ServerSettingsSnapshot,
     applied: bool,
     message: String,
+}
+
+fn server_settings_snapshot(app: &AppHandle) -> ServerSettingsSnapshot {
+    let shell = app.state::<ShellUiState>();
+    ServerSettingsSnapshot::new(
+        &server_config::effective_choice(app),
+        shell.first_run.load(Ordering::SeqCst),
+        transfer_active(app),
+    )
 }
 
 #[tauri::command]
@@ -531,7 +577,7 @@ fn save_server_settings(app: AppHandle, origin: String) -> Result<SettingsMutati
     app.state::<ShellUiState>()
         .first_run
         .store(false, Ordering::SeqCst);
-    let applied = return_to_app(&app)?;
+    let applied = !transfer_active(&app);
     Ok(SettingsMutation {
         settings: server_settings_snapshot(&app),
         applied,
@@ -550,7 +596,7 @@ fn reset_server_settings(app: AppHandle) -> Result<SettingsMutation, String> {
     app.state::<ShellUiState>()
         .first_run
         .store(false, Ordering::SeqCst);
-    let applied = return_to_app(&app)?;
+    let applied = !transfer_active(&app);
     Ok(SettingsMutation {
         settings: server_settings_snapshot(&app),
         applied,
@@ -564,11 +610,12 @@ fn reset_server_settings(app: AppHandle) -> Result<SettingsMutation, String> {
 
 #[tauri::command]
 fn close_server_settings(app: AppHandle) -> Result<(), String> {
-    if app.state::<ShellUiState>().first_run.load(Ordering::SeqCst) {
-        app.exit(0);
-        return Ok(());
-    }
-    return_to_app(&app).map(|_| ())
+    // Closing the first-run overlay keeps the app usable with the default
+    // (official) instance instead of exiting; the user can reopen it any time.
+    app.state::<ShellUiState>()
+        .first_run
+        .store(false, Ordering::SeqCst);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -599,9 +646,8 @@ fn shell_init_script_for(signaling_url: &str) -> String {
 /// settings entry later — then this overlay goes away.
 const SETTINGS_ENTRY_SCRIPT: &str = r#"
 (function () {
-  var host = 'crossfile-settings.localhost';
-  if (location.protocol === 'crossfile-settings:' || location.host === host) return;
   if (document.getElementById('crossfile-settings-entry')) return;
+  if (document.getElementById('crossfile-settings-overlay')) return;
   function mount() {
     if (document.getElementById('crossfile-settings-entry')) return;
     if (!document.body) {
@@ -643,26 +689,25 @@ const SETTINGS_ENTRY_SCRIPT: &str = r#"
 /// Runs on every page load (including a WebView reload): re-assert the shell
 /// globals because a reload recreates the JS global scope.
 fn on_page_load(webview: &Webview, payload: &PageLoadPayload<'_>) {
-    let url = payload.url().clone();
-    let is_settings = is_settings_url(&url);
-    if !is_settings {
-        remember_app_url(webview.app_handle(), &url);
-    }
     match payload.event() {
-        // Inject as early as possible: after navigating to a remote page (auto-join
-        // harness) the web app must still see the shell globals before it connects.
+        // Inject as early as possible so the web app sees the shell globals before
+        // it connects (also after a reload, which recreates the JS global scope).
         PageLoadEvent::Started => {
-            if !is_settings {
-                let _ = webview.eval(&shell_init_script(webview.app_handle()));
-            }
+            let _ = webview.eval(&shell_init_script(webview.app_handle()));
         }
         PageLoadEvent::Finished => {
-            if is_settings {
-                return;
-            }
             let _ = webview.eval(&shell_init_script(webview.app_handle()));
             // Android has no menu: add the shell-owned settings entry.
             let _ = webview.eval(SETTINGS_ENTRY_SCRIPT);
+            // First launch: ask for the server address as an overlay (no navigation).
+            if webview
+                .app_handle()
+                .state::<ShellUiState>()
+                .first_run
+                .load(Ordering::SeqCst)
+            {
+                let _ = webview.eval(SETTINGS_OVERLAY_SCRIPT);
+            }
             #[cfg(debug_assertions)]
             if let Some(script) = dev_join_script() {
                 let _ = webview.eval(&script);
@@ -722,29 +767,20 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AppState::default())
         .manage(ShellUiState::default())
-        .register_uri_scheme_protocol(SETTINGS_SCHEME, settings_protocol_response)
         .on_page_load(on_page_load)
         .setup(|app| {
             // The main window starts hidden (tauri.conf.json "visible": false) so a
             // first-time user sees the server-address page before anything else.
             let handle = app.handle();
             if let Some(window) = app.get_webview_window("main") {
-                if let Ok(url) = window.url() {
-                    remember_app_url(&handle, &url);
-                }
                 let first_run =
                     !dev_harness_skips_settings() && server_config::is_first_run(&handle);
                 handle
                     .state::<ShellUiState>()
                     .first_run
                     .store(first_run, Ordering::SeqCst);
-                if first_run {
-                    if let Err(error) = navigate_to_settings(&handle) {
-                        eprintln!("[crossfile] 无法打开服务器设置：{error}");
-                    }
-                }
-                // Some platforms create the main webview before `setup`; eval once so
-                // the very first page also sees the injected config.
+                // The first-run server prompt is an overlay injected once the page has
+                // loaded (see on_page_load); the window itself is always visible.
                 let _ = window.eval(&shell_init_script(&handle));
                 if let Err(error) = window.show() {
                     eprintln!("[crossfile] 无法显示主窗口：{error}");
@@ -800,45 +836,21 @@ mod tests {
     }
 
     #[test]
-    fn settings_page_url_matches_the_platform_origin() {
-        let url = settings_page_url();
-        #[cfg(any(windows, target_os = "android"))]
-        {
-            assert_eq!(url.scheme(), "http");
-            assert_eq!(url.host_str(), Some("crossfile-settings.localhost"));
-        }
-        #[cfg(not(any(windows, target_os = "android")))]
-        {
-            assert_eq!(url.scheme(), SETTINGS_SCHEME);
-        }
-        assert_eq!(url.path(), "/index.html");
-        assert!(is_settings_url(&url));
-    }
-
-    #[test]
-    fn settings_assets_are_embedded() {
-        let (mime, body) = settings_asset("/index.html").expect("index");
-        assert!(mime.starts_with("text/html"));
-        assert!(body.contains("服务器设置"));
-        assert_eq!(
-            settings_asset("/settings.css").expect("css").0,
-            "text/css; charset=utf-8"
-        );
-        assert_eq!(
-            settings_asset("/settings.js").expect("js").0,
-            "text/javascript; charset=utf-8"
-        );
-        assert!(settings_asset("/etc/passwd").is_none());
-    }
-
-    #[test]
-    fn app_urls_are_not_mistaken_for_settings_urls() {
-        assert!(!is_settings_url(
-            &Url::parse("http://tauri.localhost/index.html").unwrap()
-        ));
-        assert!(is_settings_url(
-            &Url::parse("crossfile-settings://localhost/index.html").unwrap()
-        ));
+    fn settings_overlay_is_self_contained_and_uses_shell_commands() {
+        // The overlay is injected into the app page: it must not navigate the
+        // webview (that is what blanked the app on Android) and it must go through
+        // the shell commands for reading/saving the server choice.
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("attachShadow"));
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("role=\"dialog\""));
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("服务器地址"));
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("get_server_settings"));
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("save_server_settings"));
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("normalize_server_origin"));
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("reset_server_settings"));
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("close_server_settings"));
+        assert!(SETTINGS_OVERLAY_SCRIPT.contains("WebSocket"));
+        assert!(!SETTINGS_OVERLAY_SCRIPT.contains("location.href"));
+        assert!(!SETTINGS_OVERLAY_SCRIPT.contains("crossfile-settings.localhost"));
     }
 
     #[test]

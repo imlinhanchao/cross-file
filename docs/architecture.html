@@ -62,7 +62,7 @@
 
     <main id="main">
       <div class="page-head">
-        <div class="container page-head__inner">
+        <div class="container container--doc page-head__inner">
           <p class="eyebrow">架构</p>
           <h1>浏览器之间直传，服务器只做信令</h1>
           <p class="lead">
@@ -82,7 +82,7 @@
       </div>
 
       <section class="section" id="layers">
-        <div class="container">
+        <div class="container container--doc">
           <div class="section__head">
             <h2>分层</h2>
             <p class="lead">从应用到网络，每一层只依赖下一层；信令与文件内容走的是完全不同的通道。</p>
@@ -131,7 +131,7 @@
       </section>
 
       <section class="section" id="rooms">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>房间模型</h2>
           <p>
             一个房间 = 一个管理员 + 若干成员（默认最多 4 个成员，不含管理员）。成员可以收发文件、改显示名；
@@ -159,7 +159,7 @@
       </section>
 
       <section class="section" id="keys">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>密钥与加密</h2>
           <p>密钥只存在于浏览器内存，服务端从不接触：</p>
           <pre><code>roomKey    = 32 字节随机数（只出现在 URL fragment 或 SAS 确认后的数据通道）
@@ -177,7 +177,7 @@ fileSalt   = 4 字节随机数（每个文件）</code></pre>
       </section>
 
       <section class="section" id="transport">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>传输与续传</h2>
           <p>
             每对设备一条 PeerConnection，上面两个数据通道：<code>ctrl</code>（JSON 控制消息）与
@@ -213,7 +213,7 @@ fileSalt   = 4 字节随机数（每个文件）</code></pre>
       </section>
 
       <section class="section" id="paths">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>路径选择</h2>
           <p>ICE 按候选对优先级自动选路，界面显示实际使用的路径：</p>
           <ol>
@@ -230,7 +230,7 @@ fileSalt   = 4 字节随机数（每个文件）</code></pre>
       </section>
 
       <section class="section" id="lifecycle">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>房间生命周期</h2>
           <ul>
             <li>管理员结束房间：立即销毁，所有成员收到 <code>room_closed</code>。</li>
@@ -242,7 +242,7 @@ fileSalt   = 4 字节随机数（每个文件）</code></pre>
       </section>
 
       <section class="section" id="storage">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>零存储</h2>
           <p>服务端的约束是硬性的，并由自动化审计验证：</p>
           <ul>
@@ -260,7 +260,7 @@ fileSalt   = 4 字节随机数（每个文件）</code></pre>
     </main>
 
     <footer class="site-footer">
-      <div class="container">
+      <div class="container container--doc">
         <div class="site-footer__grid">
           <div>
             <a class="brand" href="index.html">

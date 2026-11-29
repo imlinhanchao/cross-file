@@ -62,7 +62,7 @@
 
     <main id="main">
       <div class="page-head">
-        <div class="container page-head__inner">
+        <div class="container container--doc page-head__inner">
           <p class="eyebrow">自托管</p>
           <h1>部署 CrossFile</h1>
           <p class="lead">
@@ -83,7 +83,7 @@
       </div>
 
       <section class="section" id="prereq">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>前置条件</h2>
           <ul>
             <li>一台 Linux 服务器（x86_64 或 arm64），1 核 1 GB 内存即可；实测服务端常驻内存 5–15 MB。</li>
@@ -104,7 +104,7 @@
       </section>
 
       <section class="section" id="docker">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>方式一：Docker（单容器）</h2>
           <p>仓库自带 compose 文件与镜像构建，一条命令起完整服务：</p>
           <pre><code>git clone https://github.com/imlinhanchao/cross-file.git
@@ -121,7 +121,7 @@ docker compose -f infra/docker-compose.yml logs -f signaling</code></pre>
       </section>
 
       <section class="section" id="binary">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>方式二：单二进制 + systemd（推荐）</h2>
           <p>从 GitHub Releases 下载对应架构的 tarball，解压后只有一个可执行文件与 PM2 配置：</p>
           <pre><code>mkdir -p /var/www/cross-file
@@ -178,7 +178,7 @@ systemctl status crossfile-signaling --no-pager</code></pre>
       </section>
 
       <section class="section" id="pm2">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>方式三：PM2</h2>
           <p>发布 tarball 内含 <code>ecosystem.config.cjs</code>（<code>interpreter: "none"</code>，直接执行二进制）：</p>
           <pre><code>cd /var/www/cross-file
@@ -193,7 +193,7 @@ pm2 save</code></pre>
       </section>
 
       <section class="section" id="config">
-        <div class="container">
+        <div class="container container--doc">
           <div class="section__head">
             <h2>配置项</h2>
             <p class="lead">全部通过环境变量配置，未设置的项使用默认值。</p>
@@ -220,7 +220,7 @@ pm2 save</code></pre>
       </section>
 
       <section class="section" id="firewall">
-        <div class="container">
+        <div class="container container--doc">
           <div class="section__head">
             <h2>防火墙与安全组</h2>
             <p class="lead">入站放行以下端口；只做直连（不启用 TURN）时只需 443。</p>
@@ -242,7 +242,7 @@ pm2 save</code></pre>
       </section>
 
       <section class="section" id="verify">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>部署后验证</h2>
           <pre><code># 1) 本机健康检查（返回 200 与网页）
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8788/
@@ -263,7 +263,7 @@ ss -ltnup | grep -E ':3478'
       </section>
 
       <section class="section" id="upgrade">
-        <div class="container prose">
+        <div class="container container--doc prose">
           <h2>升级与回滚</h2>
           <ul>
             <li>升级：下载新版本 tarball，解压覆盖二进制后 <code>systemctl restart crossfile-signaling</code>（或 <code>pm2 restart</code>）。</li>
@@ -279,7 +279,7 @@ ss -ltnup | grep -E ':3478'
     </main>
 
     <footer class="site-footer">
-      <div class="container">
+      <div class="container container--doc">
         <div class="site-footer__grid">
           <div>
             <a class="brand" href="index.html">

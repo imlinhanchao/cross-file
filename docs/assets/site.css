@@ -191,6 +191,23 @@ td code {
   padding: 0 var(--space-5);
 }
 
+/* Inner pages (deploy / architecture / security / faq / 404) use one document column so
+   headings, prose, tables and diagrams share the same left/right edges. */
+.container--doc {
+  max-width: 880px;
+}
+
+.container--doc .prose,
+.container--doc .section__head,
+.container--doc .faq {
+  max-width: none;
+}
+
+/* `.prose` is usually applied to the container element itself. */
+.container--doc.prose {
+  max-width: 880px;
+}
+
 .section {
   padding: var(--space-9) 0;
   border-top: 1px solid var(--border);
@@ -825,7 +842,7 @@ td code {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 780px;
+  max-width: 880px;
 }
 
 .page-head h1 {

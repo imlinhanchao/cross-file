@@ -23,7 +23,21 @@
     />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
     <link rel="stylesheet" href="assets/site.css" />
-    <script src="assets/site.js"></script>
+    <script>
+      /* Apply the saved/system theme before first paint; inline so a slow CDN can never
+         block the first render. site.js is deferred and only wires up interactions. */
+      (function () {
+        var root = document.documentElement;
+        try {
+          var saved = localStorage.getItem("crossfile.site.theme");
+          var light = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+          root.setAttribute("data-theme", saved || (light ? "light" : "dark"));
+        } catch (error) {
+          root.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
+    <script src="assets/site.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">跳到主要内容</a>
